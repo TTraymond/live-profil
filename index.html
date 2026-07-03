@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tracker de Session Live - Coach IA</title>
+    <style>
+        :root {
+            --bg-dark: #0f141a;
+            --panel-bg: #1a222c;
+            --primary: #2ecc71;
+            --accent: #e74c3c;
+            --text-main: #ecf0f1;
+            --text-muted: #95a5a6;
+            --border: #2c3e50;
+            --table-green: #1e4d3a;
+            --table-border: #2c3e50;
+            --shadow-glow: rgba(46, 204, 113, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .layout {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* MODULE GAUCHE : TABLE */
+        .left-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            background: linear-gradient(135deg, #131a22 0%, #0a0d11 100%);
+            position: relative;
+        }
+
+        .table-header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: rgba(26, 34, 44, 0.8);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .table-header h1 {
+            font-size: 1.25rem;
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0,0,0,0.4);
+            padding: 5px 10px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .controls button {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--primary);
+            border: 1px solid transparent;
+            font-size: 1.2rem;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+        }
+
+        .controls button:hover { 
+            background: var(--primary); 
+            color: #000;
+            box-shadow: 0 0 10px var(--shadow-glow);
+        }
+        .controls span { font-weight: 600; font-size: 0.95rem; min-width: 80px; text-align: center; }
+
+        .table-area {
+            flex: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            padding: 20px;
+        }
+
+        .poker-table {
+            width: 65%;
+            height: 55%;
+            max-width: 600px;
+            max-height: 300px;
+            background: radial-gradient(ellipse at center, #27795a 0%, var(--table-green) 100%);
+            border-radius: 180px;
+            border: 10px solid var(--table-border);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6), inset 0 0 30px rgba(0,0,0,0.4);
+            position: relative;
+        }
+
+        .poker-table::after {
+            content: '';
+            position: absolute;
+            top: 15px; left: 15px; right: 15px; bottom: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 160px;
+            pointer-events: none;
+        }
+
+        .seat {
+            position: absolute;
+            width: 75px;
+            height: 75px;
+            background-color: var(--panel-bg);
+            border: 3px solid var(--border);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.5);
+            transform: translate(-50%, -50%);
+            z-index: 5;
+        }
+
+        .seat:hover {
+            transform: translate(-50%, -50%) scale(1.15);
+            border-color: var(--primary);
+            z-index: 6;
+        }
+
+        .seat.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 20px var(--shadow-glow);
+            transform: translate(-50%, -50%) scale(1.2);
+            z-index: 7;
+            background-color: #242f3d;
+        }
+
+        .seat-number { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; margin-bottom: 2px; }
+        .seat-name { font-size: 0.8rem; font-weight: 700; text-align: center; width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* MODULE DROIT : INSPECTEUR */
+        .right-panel {
+            width: 480px;
+            background-color: var(--panel-bg);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            border-left: 1px solid var(--border);
+            box-shadow: -5px 0 15px rgba(0,0,0,0.3);
+        }
+
+        .inspector-header {
+            padding: 20px;
+            background-color: #121820;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .inspector-header h2 { font-size: 1.2rem; font-weight: 600; }
+        
+        .profile-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 10px;
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .btn-profile {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 12px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            transition: all 0.2s ease;
+            text-align: left;
+        }
+
+        .btn-profile:hover { background: rgba(255,255,255,0.08); transform: translateY(-2px); }
+        .btn-profile.selected { border-width: 2px; font-weight: 700; background: rgba(0,0,0,0.2); }
+        
+        .badge {
+            width: 14px; height: 14px; border-radius: 50%; margin-right: 10px; flex-shrink: 0;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .action-row {
+            padding: 15px 20px;
+            display: flex;
+            gap: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .btn-danger {
+            background: rgba(231, 76, 60, 0.1);
+            color: var(--accent);
+            border: 1px solid var(--accent);
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            flex: 1;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-danger:hover { background: var(--accent); color: white; }
+
+        .seat-data { padding: 20px; }
+        
+        .note-section { margin-bottom: 25px; }
+        .note-section label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 600; color: var(--primary); }
+        textarea {
+            width: 100%; height: 90px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 12px;
+            border-radius: 8px;
+            resize: vertical;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+        textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.1); }
+
+        .card {
+            background: rgba(0,0,0,0.25);
+            border-radius: 10px;
+            padding: 18px;
+            border: 1px solid var(--border);
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .card h3 { font-size: 1.05rem; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; display: flex; align-items: center; gap: 8px;}
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; padding: 4px 0;}
+        .stat-row span:last-child { font-weight: 600; }
+        .explo-text { font-size: 0.95rem; line-height: 1.6; color: #bdc3c7; }
+        .tells-box { background: rgba(231, 76, 60, 0.05); border-left: 4px solid var(--accent); padding: 12px; font-size: 0.95rem; line-height: 1.6; border-radius: 0 8px 8px 0; }
+
+        .empty-state { padding: 60px 30px; text-align: center; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; gap: 15px;}
+        .empty-state h2 { font-weight: 500; color: #fff;}
+
+        /* MODALS */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        
+        .modal {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 30px;
+            width: 90%;
+            max-width: 550px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+        }
+        .modal-overlay.active .modal { transform: translateY(0); }
+        
+        .modal h2 { color: var(--primary); margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 12px; font-size: 1.4rem; }
+        
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; margin-bottom: 8px; font-size: 0.9rem; color: #bdc3c7; font-weight: 500;}
+        .form-group input, .form-group textarea {
+            width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+            color: white; border-radius: 6px; font-size: 0.95rem; transition: all 0.2s;
+        }
+        .form-group input:focus, .form-group textarea:focus { border-color: var(--primary); outline: none; }
+        .form-row { display: flex; gap: 20px; }
+        .form-row .form-group { flex: 1; }
+        
+        .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 30px; }
+        .btn-save { background: var(--primary); color: #000; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-weight: 700; transition: all 0.2s;}
+        .btn-save:hover { background: #27ae60; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(46, 204, 113, 0.2);}
+        .btn-cancel { background: transparent; color: var(--text-muted); border: 1px solid var(--border); padding: 12px 24px; border-radius: 6px; cursor: pointer; transition: all 0.2s;}
+        .btn-cancel:hover { background: rgba(255,255,255,0.05); color: #fff;}
+        
+        .btn-add-profile { background: rgba(46, 204, 113, 0.05); border: 1px dashed var(--primary); color: var(--primary); grid-column: 1 / -1; justify-content: center; margin-top: 10px; font-weight: 600;}
+        .btn-add-profile:hover { background: var(--primary); color: #000; border-style: solid; }
+
+        @media (max-width: 850px) {
+            body, html { overflow: auto; height: auto; min-height: 100vh; }
+            .layout { flex-direction: column; overflow: visible; height: auto;}
+            
+            /* La table en haut */
+            .left-panel { flex: none; height: 45vh; min-height: 320px; border-right: none; border-bottom: 2px solid var(--border); }
+            
+            /* L'inspecteur défile en dessous */
+            .right-panel { width: 100%; flex: none; border-left: none; overflow: visible; min-height: 55vh; }
+            
+            /* Ajustements visuels de la table pour petits écrans */
+            .poker-table { width: 85%; height: 50%; border-width: 6px; max-width: none;}
+            .seat { width: 55px; height: 55px; border-width: 2px; }
+            .seat-number { font-size: 0.65rem; }
+            .seat-name { font-size: 0.7rem; }
+            .seat.active { transform: translate(-50%, -50%) scale(1.15); }
+            
+            .profile-selector { grid-template-columns: 1fr 1fr; }
+            .form-row { flex-direction: column; gap: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="layout">
+        
+        <!-- MODULE GAUCHE : TABLE LIVE -->
+        <div class="left-panel">
+            <div class="table-header">
+                <h1>Tracker - Live</h1>
+                <div class="controls">
+                    <button onclick="changeTableSize(-1)">-</button>
+                    <span id="table-size-display">8 Joueurs</span>
+                    <button onclick="changeTableSize(1)">+</button>
+                </div>
+            </div>
+
+            <div class="table-area" id="table-area">
+                <div class="poker-table"></div>
+                <!-- Les sièges seront injectés ici par JavaScript -->
+            </div>
+        </div>
+
+        <!-- MODULE DROIT : INSPECTEUR DE SIÈGE -->
+        <div class="right-panel">
+            <div id="inspector-content">
+                <div class="empty-state">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--border); margin-bottom: 10px;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <circle cx="12" cy="10" r="3"></circle>
+                        <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"></path>
+                    </svg>
+                    <h2>Aucun siège sélectionné</h2>
+                    <p>Appuyez sur un siège de la table pour lui assigner un profil, prendre des notes ou consulter votre plan d'action.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL AJOUT PROFIL -->
+    <div class="modal-overlay" id="custom-profile-modal">
+        <div class="modal">
+            <h2>Créer un Profil Personnalisé</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Nom complet</label>
+                    <input type="text" id="cp-nom" placeholder="Ex: Reg très exploitant">
+                </div>
+                <div class="form-group">
+                    <label>Nom court (pour la table)</label>
+                    <input type="text" id="cp-short" placeholder="Ex: RegExplo" maxlength="10">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Couleur d'identification</label>
+                    <input type="color" id="cp-color" value="#e67e22" style="height: 42px; padding: 2px; cursor: pointer;">
+                </div>
+                <div class="form-group">
+                    <label>Style de jeu (Tendance)</label>
+                    <input type="text" id="cp-style" placeholder="Ex: LAG déséquilibré">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Range d'Open & Agression</label>
+                <div style="display:flex; gap:10px; flex-direction:column;">
+                    <input type="text" id="cp-open" placeholder="Range d'open...">
+                    <input type="text" id="cp-agg" placeholder="Agression post-flop...">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Faiblesses principales</label>
+                <textarea id="cp-faiblesses" placeholder="Quels sont ses leaks ?..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Plan d'Exploitation</label>
+                <textarea id="cp-exploitation" placeholder="Comment allez-vous l'exploiter ?..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Tells observés</label>
+                <textarea id="cp-tells" placeholder="Tells physiques, timing ou verbaux..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeProfileModal()">Annuler</button>
+                <button class="btn-save" onclick="saveCustomProfile()">Enregistrer le Profil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CONFIRMATION SUPPRESSION -->
+    <div class="modal-overlay" id="confirm-delete-modal">
+        <div class="modal" style="max-width: 400px; text-align: center;">
+            <h2 style="color: var(--accent); border-bottom: none; margin-bottom: 10px;">Supprimer le profil ?</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">Cette action supprimera définitivement ce profil personnalisé de votre navigateur. Continuer ?</p>
+            <div class="modal-actions" style="justify-content: center; margin-top: 10px;">
+                <button class="btn-cancel" onclick="closeDeleteConfirmModal()">Annuler</button>
+                <button class="btn-danger" style="flex: none;" id="confirm-delete-btn">Supprimer définitivement</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DONNÉES DES PROFILS (Les 8 Archétypes natifs) ---
+        const profils = {
+            "fish_cs": {
+                nom: "Calling Station", short: "Fish CS", color: "#3498db",
+                style: "Loose Passif", open: "Très large, limpe tout", agg: "Faible, paye trop",
+                faiblesses: "Ne folde jamais post-flop. Plafonne ses ranges.",
+                exploitation: "Value bet gras (overbets). Zéro Bluff. Iso-raise préflop systématique.",
+                tells: "Regarde son téléphone. Pose jetons avec hésitation. Silence soudain = Force."
+            },
+            "nit": {
+                nom: "Le Nit (Serrure)", short: "Nit", color: "#95a5a6",
+                style: "Tight Passif", open: "QQ+, AK uniquement", agg: "Uniquement Nuts",
+                faiblesses: "Face up. Over-fold face à l'agression sur boards connectés.",
+                exploitation: "Vol de blindes agressif. C-Bet 100%. Fold immédiat face à son agressivité.",
+                tells: "Protège ses cartes. Regarde une seule fois. Soupire avant de miser (Weak = Strong)."
+            },
+            "tag": {
+                nom: "Reg Standard (TAG)", short: "Reg TAG", color: "#2ecc71",
+                style: "Tight Agressif", open: "Charts GTO", agg: "Équilibrée",
+                faiblesses: "Jeu en auto-pilote. Mauvaise gestion des sizings non-standards.",
+                exploitation: "Jeu GTO de base. Attaquer ses ranges capées river. 3-bet light en position.",
+                tells: "Chip shuffling constant. Tells physiques rares (focus sur les timing tells)."
+            },
+            "maniac": {
+                nom: "Le Déglingo (Maniac)", short: "Maniac", color: "#e74c3c",
+                style: "LAG Extrême", open: "Any two", agg: "Over-agressif permanent",
+                faiblesses: "VPIP trop élevé, ranges vides. Tilt facile.",
+                exploitation: "Trap/Slowplay obligatoire. Call-down avec paires moyennes. Zéro bluff contre lui.",
+                tells: "Jette ses jetons. Parle fort pour contrôler la table. Mouvements amples."
+            },
+            "vieux_vieille": {
+                nom: "Vieux de la Vieille", short: "Sensations", color: "#f39c12",
+                style: "Hybride Sensation", open: "Mains 'à potentiel'", agg: "Basée sur l'instinct",
+                faiblesses: "Manque de rigueur mathématique. Surestime A5o ou petites paires sous pression.",
+                exploitation: "Jouer la mathématique pure. Punir ses erreurs de cotes. Value implacable.",
+                tells: "Mimiques d'assurance. Fixe dans les yeux. Parle de ses 'reads'."
+            },
+            "sherif": {
+                nom: "Joueur à Égo", short: "Shérif", color: "#8e44ad",
+                style: "Agressif Vindicatif", open: "S'élargit face aux rivaux", agg: "3-bet par égo",
+                faiblesses: "Prend le jeu personnellement. Tilt de frustration.",
+                exploitation: "Trap en value pure. Ne jamais entrer en guerre d'égo avec de l'air.",
+                tells: "Buste en avant. Jette jetons avec agressivité. Phrases de défi."
+            },
+            "first_timer": {
+                nom: "First-Timer (Peur)", short: "Scared", color: "#1abc9c",
+                style: "Survie pure", open: "Premiums absolues", agg: "Inexistante",
+                faiblesses: "Tétanisé par l'ICM et les paliers. Over-fold massif.",
+                exploitation: "Agression constante. Voler ses blindes. Fold 100% s'il se réveille.",
+                tells: "Tremblements (adrénaline). Apnée s'il bluffe. Regarde l'écran des paliers."
+            },
+            "reg_autopilote": {
+                nom: "Reg Autopilote", short: "Robot", color: "#f1c40f",
+                style: "Robotique", open: "Conforme", agg: "C-bet standard, abandonne vite",
+                faiblesses: "Ne s'adapte pas aux situations irrationnelles du live.",
+                exploitation: "Sizings déviants (overbets) pour casser ses repères. Attaquer ses check-backs turn.",
+                tells: "Casque audio. Distrait par téléphone. Joue les cartes, pas la table."
+            }
+        };
+
+        let customProfils = {};
+        try {
+            const saved = localStorage.getItem('coachia_tracker_custom');
+            if (saved) {
+                customProfils = JSON.parse(saved);
+            }
+        } catch (e) {
+            console.warn("La sauvegarde locale n'est pas disponible.", e);
+        }
+        
+        function getAllProfils() {
+            return { ...profils, ...customProfils };
+        }
+
+        // STATE MANAGEMENT
+        let tableSize = 8;
+        const MIN_SEATS = 2;
+        const MAX_SEATS = 10;
+        let selectedSeatId = null;
+        let profileToDelete = null; // Utilisé pour la modal de suppression
+        
+        // Stockage de la session actuelle
+        let sessionData = {};
+
+        function initApp() {
+            renderTable();
+        }
+
+        function renderTable() {
+            const tableArea = document.getElementById('table-area');
+            const existingSeats = tableArea.querySelectorAll('.seat');
+            existingSeats.forEach(s => s.remove());
+
+            document.getElementById('table-size-display').textContent = `${tableSize} Joueurs`;
+
+            // Utiliser les dimensions réelles pour calculer l'ellipse
+            const areaWidth = tableArea.clientWidth;
+            const areaHeight = tableArea.clientHeight;
+            
+            // Calcul des rayons pour positionner les sièges autour de la table
+            const rx = Math.min(320, areaWidth / 2 - 40);
+            const ry = Math.min(180, areaHeight / 2 - 40);
+
+            for (let i = 1; i <= tableSize; i++) {
+                // Départ en bas (90 degrés) et rotation dans le sens horaire
+                const angleDeg = 90 + ((i - 1) * (360 / tableSize));
+                const angleRad = angleDeg * (Math.PI / 180);
+
+                const x = rx * Math.cos(angleRad);
+                const y = ry * Math.sin(angleRad);
+
+                const seatObj = sessionData[i] || { profile: null, note: '' };
+                const allP = getAllProfils();
+
+                const seatEl = document.createElement('div');
+                seatEl.className = 'seat';
+                seatEl.id = `seat-${i}`;
+                seatEl.style.left = `calc(50% + ${x}px)`;
+                seatEl.style.top = `calc(50% + ${y}px)`;
+                
+                // Habillage en fonction du profil assigné
+                if (seatObj.profile && allP[seatObj.profile]) {
+                    seatEl.style.borderColor = allP[seatObj.profile].color;
+                    seatEl.innerHTML = `
+                        <div class="seat-number" style="color:${allP[seatObj.profile].color}">Siège ${i}</div>
+                        <div class="seat-name">${allP[seatObj.profile].short}</div>
+                    `;
+                } else {
+                    seatEl.style.borderColor = "var(--border)";
+                    seatEl.innerHTML = `
+                        <div class="seat-number">Siège ${i}</div>
+                        <div class="seat-name" style="color:var(--text-muted)">Vide</div>
+                    `;
+                }
+
+                if (selectedSeatId === i) seatEl.classList.add('active');
+
+                seatEl.onclick = () => selectSeat(i);
+                tableArea.appendChild(seatEl);
+            }
+        }
+
+        function changeTableSize(delta) {
+            let newSize = tableSize + delta;
+            if (newSize >= MIN_SEATS && newSize <= MAX_SEATS) {
+                tableSize = newSize;
+                // Désélection si le siège n'existe plus
+                if (selectedSeatId > tableSize) {
+                    selectedSeatId = null;
+                    renderInspector();
+                }
+                renderTable();
+            }
+        }
+
+        function selectSeat(id) {
+            selectedSeatId = id;
+            if (!sessionData[id]) sessionData[id] = { profile: null, note: '' };
+            
+            renderTable(); 
+            renderInspector();
+
+            // Sur mobile, scroller doucement vers l'inspecteur
+            if (window.innerWidth <= 850) {
+                document.querySelector('.right-panel').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function renderInspector() {
+            const container = document.getElementById('inspector-content');
+            
+            if (!selectedSeatId) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--border); margin-bottom: 10px;">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <circle cx="12" cy="10" r="3"></circle>
+                            <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"></path>
+                        </svg>
+                        <h2>Aucun siège sélectionné</h2>
+                        <p>Appuyez sur un siège de la table pour lui assigner un profil, prendre des notes ou consulter votre plan d'action.</p>
+                    </div>`;
+                return;
+            }
+
+            const seatData = sessionData[selectedSeatId];
+            const activeProfile = seatData.profile;
+            const allP = getAllProfils();
+
+            // 1. Génération des boutons de profils
+            let buttonsHtml = '';
+            for (const [key, p] of Object.entries(allP)) {
+                const isSelected = activeProfile === key ? 'selected' : '';
+                const styleOpt = isSelected ? `border-color: ${p.color}; color: ${p.color};` : '';
+                buttonsHtml += `
+                    <button class="btn-profile ${isSelected}" style="${styleOpt}" onclick="assignProfile('${key}')">
+                        <span class="badge" style="background-color: ${p.color}"></span> ${p.short}
+                    </button>
+                `;
+            }
+            
+            buttonsHtml += `
+                <button class="btn-profile btn-add-profile" onclick="openProfileModal()">
+                    + Créer un profil
+                </button>
+            `;
+
+            // 2. Génération des détails du profil
+            let detailsHtml = '';
+            if (activeProfile && allP[activeProfile]) {
+                const p = allP[activeProfile];
+                let deleteBtn = '';
+                
+                // Bouton de suppression uniquement pour les profils customisés
+                if (customProfils[activeProfile]) {
+                    deleteBtn = `
+                    <div style="text-align: right; margin-top: 10px;">
+                        <button style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; text-decoration:underline; font-size:0.85rem;" onclick="requestDeleteProfile('${activeProfile}')">
+                            Supprimer ce profil personnalisé
+                        </button>
+                    </div>`;
+                }
+
+                detailsHtml = `
+                    <div class="card">
+                        <h3 style="color:${p.color}">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"></path></svg>
+                            Tendance : ${p.style}
+                        </h3>
+                        <div class="stat-row"><span>Range d'Open:</span> <span>${p.open}</span></div>
+                        <div class="stat-row"><span>Agression:</span> <span>${p.agg}</span></div>
+                    </div>
+                    <div class="card">
+                        <h3 style="color:${p.color}">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                            Plan d'Exploitation (GTO Déviant)
+                        </h3>
+                        <p class="explo-text"><strong>Faiblesses :</strong> ${p.faiblesses}<br><br><strong>Exploitation :</strong> ${p.exploitation}</p>
+                    </div>
+                    <div class="card" style="border-color: rgba(231, 76, 60, 0.3);">
+                        <h3 style="color: var(--accent)">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            Tells Physiques & Verbaux
+                        </h3>
+                        <div class="tells-box">${p.tells}</div>
+                    </div>
+                    ${deleteBtn}
+                `;
+            }
+
+            // Construction finale
+            container.innerHTML = `
+                <div class="inspector-header">
+                    <h2>Configuration : Siège ${selectedSeatId}</h2>
+                </div>
+                
+                <div class="profile-selector">
+                    ${buttonsHtml}
+                </div>
+
+                <div class="action-row">
+                    <button class="btn-danger" onclick="clearSeat()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        Vider le siège / Éliminé
+                    </button>
+                </div>
+
+                <div class="seat-data">
+                    <div class="note-section">
+                        <label>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            Notes d'observation (Mains, Sizings...)
+                        </label>
+                        <textarea id="note-input" onkeyup="saveNote(this.value)" placeholder="Ex: A payé 3-barrels avec 3ème paire...">${seatData.note}</textarea>
+                    </div>
+
+                    ${detailsHtml}
+                </div>
+            `;
+        }
+
+        function assignProfile(profileKey) {
+            if (selectedSeatId) {
+                sessionData[selectedSeatId].profile = profileKey;
+                renderTable();
+                renderInspector();
+            }
+        }
+
+        function saveNote(text) {
+            if (selectedSeatId) {
+                sessionData[selectedSeatId].note = text;
+            }
+        }
+
+        function clearSeat() {
+            if (selectedSeatId) {
+                sessionData[selectedSeatId] = { profile: null, note: '' };
+                renderTable();
+                renderInspector();
+            }
+        }
+
+        // --- GESTION DES MODALS ET PROFILS CUSTOM ---
+        function openProfileModal() {
+            const modal = document.getElementById('custom-profile-modal');
+            modal.classList.add('active');
+        }
+
+        function closeProfileModal() {
+            const modal = document.getElementById('custom-profile-modal');
+            modal.classList.remove('active');
+        }
+
+        function saveCustomProfile() {
+            const nom = document.getElementById('cp-nom').value.trim() || 'Nouveau Profil';
+            const short = document.getElementById('cp-short').value.trim() || 'Custom';
+            const color = document.getElementById('cp-color').value || '#ffffff';
+            
+            const newKey = 'custom_' + Date.now();
+            
+            customProfils[newKey] = {
+                nom: nom, short: short, color: color,
+                style: document.getElementById('cp-style').value.trim() || 'Non défini',
+                open: document.getElementById('cp-open').value.trim() || '-',
+                agg: document.getElementById('cp-agg').value.trim() || '-',
+                faiblesses: document.getElementById('cp-faiblesses').value.trim() || '-',
+                exploitation: document.getElementById('cp-exploitation').value.trim() || '-',
+                tells: document.getElementById('cp-tells').value.trim() || '-'
+            };
+            
+            // Persistance locale
+            try {
+                localStorage.setItem('coachia_tracker_custom', JSON.stringify(customProfils));
+            } catch (e) {
+                console.warn("Impossible de sauvegarder localement dans cet environnement.");
+            }
+            
+            // Assignation immédiate si un siège est sélectionné
+            if (selectedSeatId) {
+                sessionData[selectedSeatId].profile = newKey;
+            }
+            
+            closeProfileModal();
+            renderTable();
+            renderInspector();
+            
+            // Reset du formulaire
+            document.querySelectorAll('#custom-profile-modal input[type="text"], #custom-profile-modal textarea').forEach(el => el.value = '');
+        }
+
+        function requestDeleteProfile(key) {
+            profileToDelete = key;
+            document.getElementById('confirm-delete-modal').classList.add('active');
+        }
+
+        function closeDeleteConfirmModal() {
+            document.getElementById('confirm-delete-modal').classList.remove('active');
+            profileToDelete = null;
+        }
+
+        // Exécuté lors du clic sur le bouton de confirmation dans la modale
+        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+            if (profileToDelete && customProfils[profileToDelete]) {
+                delete customProfils[profileToDelete];
+                
+                try {
+                    localStorage.setItem('coachia_tracker_custom', JSON.stringify(customProfils));
+                } catch (e) {}
+                
+                // Nettoyage des sièges utilisant ce profil
+                for (let i in sessionData) {
+                    if (sessionData[i].profile === profileToDelete) {
+                        sessionData[i].profile = null;
+                    }
+                }
+                
+                closeDeleteConfirmModal();
+                renderTable();
+                renderInspector();
+            }
+        });
+
+        // Recalcul de l'ellipse lors du redimensionnement (pour l'affichage mobile/desktop fluide)
+        window.addEventListener('resize', () => {
+            if (tableSize > 0) {
+                renderTable();
+            }
+        });
+
+        // Lancement de l'application
+        initApp();
+
+    </script>
+</body>
+</html>
